@@ -15,10 +15,11 @@
       flex-direction: column;
       align-items: center;
       min-height: 100vh;
+      box-sizing: border-box;
     }
     .header {
       width: 100%;
-      max-width: 800px;
+      max-width: 900px;
       background: #0f172a;
       color: #fff;
       padding: 16px 24px;
@@ -26,6 +27,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
       box-sizing: border-box;
     }
     .header span {
@@ -33,42 +35,55 @@
       font-size: 15px;
       letter-spacing: 0.3px;
     }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
     .download-btn {
       background: #2563eb;
       color: #fff;
       text-decoration: none;
-      padding: 10px 18px;
+      padding: 10px 16px;
       border-radius: 6px;
       font-size: 14px;
       font-weight: 600;
       transition: 0.2s;
+      white-space: nowrap;
     }
     .download-btn:hover {
       background: #1d4ed8;
     }
+    .secondary-btn {
+      background: #1e293b;
+      border: 1px solid #475569;
+    }
+    .secondary-btn:hover {
+      background: #334155;
+    }
     .viewer {
       width: 100%;
-      max-width: 800px;
+      max-width: 900px;
       background: #fff;
-      padding: 24px;
+      padding: 16px;
       border-radius: 0 0 10px 10px;
       box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
-      text-align: center;
       box-sizing: border-box;
     }
-    .doc-image {
-      max-width: 100%;
-      height: auto;
+    .pdf-frame {
+      width: 100%;
+      height: 80vh;
+      min-height: 520px;
       border: 1px solid #cbd5e1;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-      border-radius: 4px;
+      border-radius: 6px;
+      background: #f8fafc;
     }
     .error-box {
       background: #fff;
       padding: 40px;
       border-radius: 10px;
       text-align: center;
-      max-width: 400px;
+      max-width: 420px;
       margin-top: 80px;
       box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
     }
@@ -83,12 +98,13 @@
   <div id="app" style="width: 100%; display: flex; flex-direction: column; align-items: center;"></div>
 
   <script>
-    const SUPABASE_URL = 'BURAYA_SUPABASE_URL';
-    const SUPABASE_ANON_KEY = 'BURAYA_SUPABASE_ANON_KEY';
+    const SUPABASE_URL = 'https://hvveggssgoszhkpbtelg.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_yrPL1f2VEmMkmvRf9N0Hkw_wfXvAPpO';
+    const BUCKET_NAME = 'docs';
 
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const params = new URLSearchParams(window.location.search);
-    const docId = params.get('id');
+    const docId = (params.get('id') || '').trim();
     const app = document.getElementById('app');
 
     function showError(msg) {
@@ -106,25 +122,33 @@
         return;
       }
 
-      const { data: imgData } = supabaseClient.storage.from('docs').getPublicUrl(`${docId}.png`);
-      const { data: pdfData } = supabaseClient.storage.from('docs').getPublicUrl(`${docId}.pdf`);
+      const safeId = docId.replace(/[^a-zA-Z0-9_-]/g, '');
+      const filePath = `${safeId}.pdf`;
+      const { data: pdfData } = supabaseClient.storage.from(BUCKET_NAME).getPublicUrl(filePath);
+      const pdfUrl = pdfData.publicUrl;
+      const downloadUrl = `${pdfUrl}?download=${encodeURIComponent(filePath)}`;
 
-      const imgCheck = new Image();
-      imgCheck.onload = () => {
-        app.innerHTML = `
-          <div class="header">
-            <span>RƏSMİ SƏNƏD</span>
-            <a href="${pdfData.publicUrl}" download="${docId}.pdf" target="_blank" class="download-btn">PDF kimi yüklə</a>
+      app.innerHTML = `
+        <div class="header">
+          <span>RƏSMİ SƏNƏD · ${safeId}</span>
+          <div class="actions">
+            <a href="${pdfUrl}" target="_blank" rel="noopener" class="download-btn secondary-btn">Yeni pəncərədə aç</a>
+            <a href="${downloadUrl}" download="${filePath}" class="download-btn">PDF kimi yüklə</a>
           </div>
-          <div class="viewer">
-            <img src="${imgData.publicUrl}" alt="Sənəd görüntüsü" class="doc-image">
-          </div>
-        `;
-      };
-      imgCheck.onerror = () => {
-        showError('Bu linkə uyğun sənəd mövcud deyil.');
-      };
-      imgCheck.src = imgData.publicUrl;
+        </div>
+        <div class="viewer">
+          <iframe src="${pdfUrl}#toolbar=1&navpanes=0" class="pdf-frame" title="Rəsmi sənəd PDF"></iframe>
+        </div>
+      `;
+
+      try {
+        const res = await fetch(pdfUrl, { method: 'HEAD' });
+        if (!res.ok) {
+          showError('Bu linkə uyğun PDF sənəd mövcud deyil.');
+        }
+      } catch (_) {
+        // Bəzi brauzer/CDN hallarında HEAD bloklansa belə iframe açıla bilər
+      }
     }
 
     loadDocument();
