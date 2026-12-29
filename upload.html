@@ -124,6 +124,21 @@
       background: #0f172a;
       white-space: nowrap;
     }
+    .actions-row {
+      margin-top: 10px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .actions-row a {
+      color: #1d4ed8;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .actions-row a:hover {
+      text-decoration: underline;
+    }
   </style>
 </head>
 <body>
@@ -141,12 +156,6 @@
       </div>
 
       <div class="field">
-        <label for="pngFile">Önizləmə şəkli (PNG / JPG)</label>
-        <input type="file" id="pngFile" accept="image/png,image/jpeg">
-        <div class="hint"><code>index.html</code> bu şəkli <code>{id}.png</code> kimi oxuyur.</div>
-      </div>
-
-      <div class="field">
         <label for="pdfFile">Orijinal sənəd (PDF)</label>
         <input type="file" id="pdfFile" accept="application/pdf">
         <div class="hint">Yükləmə düyməsi bu faylı <code>{id}.pdf</code> kimi saxlayır.</div>
@@ -159,15 +168,14 @@
   </div>
 
   <script>
-    const SUPABASE_URL = 'BURAYA_SUPABASE_URL';
-    const SUPABASE_ANON_KEY = 'BURAYA_SUPABASE_ANON_KEY';
+    const SUPABASE_URL = 'https://hvveggssgoszhkpbtelg.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_yrPL1f2VEmMkmvRf9N0Hkw_wfXvAPpO';
     const SITE_DOMAIN = 'https://belgekontrolsistemi.com.tr';
     const BUCKET_NAME = 'docs';
 
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const docIdInput = document.getElementById('docId');
-    const pngInput = document.getElementById('pngFile');
     const pdfInput = document.getElementById('pdfFile');
     const uploadBtn = document.getElementById('uploadBtn');
     const statusBox = document.getElementById('statusBox');
@@ -185,47 +193,50 @@
     uploadBtn.addEventListener('click', async () => {
       const rawId = docIdInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '');
       const docId = rawId.length >= 10 ? rawId : generateDocId();
-      const pngFile = pngInput.files[0];
       const pdfFile = pdfInput.files[0];
 
-      if (!SUPABASE_URL.startsWith('http') || SUPABASE_ANON_KEY === 'BURAYA_SUPABASE_ANON_KEY') {
-        showStatus('err', 'Əvvəlcə kodda SUPABASE_URL və SUPABASE_ANON_KEY dəyərlərini yeniləyin.');
+      if (!pdfFile) {
+        showStatus('err', 'Zəhmət olmasa PDF faylı seçin.');
         return;
       }
 
-      if (!pngFile || !pdfFile) {
-        showStatus('err', 'Həm önizləmə şəkli (PNG/JPG), həm də PDF faylı seçilməlidir.');
+      if (pdfFile.type !== 'application/pdf' && !pdfFile.name.toLowerCase().endsWith('.pdf')) {
+        showStatus('err', 'Yalnız PDF formatında fayl yükləmək olar.');
         return;
       }
 
       uploadBtn.disabled = true;
-      showStatus('ok', 'Fayllar Supabase Storage-ə yüklənir...');
+      showStatus('ok', 'PDF faylı Supabase Storage-ə yüklənir...');
 
       try {
-        const pngUpload = await supabaseClient.storage
-          .from(BUCKET_NAME)
-          .upload(`${docId}.png`, pngFile, {
-            contentType: pngFile.type || 'image/png',
-            upsert: true
-          });
-
-        if (pngUpload.error) throw new Error(`PNG xətası: ${pngUpload.error.message}`);
-
+        const filePath = `${docId}.pdf`;
         const pdfUpload = await supabaseClient.storage
           .from(BUCKET_NAME)
-          .upload(`${docId}.pdf`, pdfFile, {
+          .upload(filePath, pdfFile, {
             contentType: 'application/pdf',
             upsert: true
           });
 
-        if (pdfUpload.error) throw new Error(`PDF xətası: ${pdfUpload.error.message}`);
+        if (pdfUpload.error) {
+          throw new Error(`PDF xətası: ${pdfUpload.error.message}`);
+        }
 
+        const { data: publicData } = supabaseClient.storage
+          .from(BUCKET_NAME)
+          .getPublicUrl(filePath);
+
+        const directDownloadUrl = `${publicData.publicUrl}?download=${encodeURIComponent(filePath)}`;
         const shareUrl = `${SITE_DOMAIN}/?id=${encodeURIComponent(docId)}`;
+
         showStatus('ok', `
-          <strong>Hazırdır!</strong> Sənəd yükləndi.
+          <strong>Hazırdır!</strong> PDF yükləndi.
           <div class="link-box">
             <input type="text" id="shareUrlInput" value="${shareUrl}" readonly>
             <button type="button" class="copy-btn" onclick="copyShareUrl()">Kopyala</button>
+          </div>
+          <div class="actions-row">
+            <a href="${publicData.publicUrl}" target="_blank" rel="noopener">Birbaşa PDF-ə bax</a>
+            <a href="${directDownloadUrl}" download="${filePath}">PDF-i endir</a>
           </div>
         `);
       } catch (err) {
@@ -244,3 +255,8 @@
   </script>
 </body>
 </html>
+```[cite: 5, 6, 8, 10]
+
+Kiçik bir qeyd: bu açar artıq açıq kodda görünəcəyi üçün iş bitəndən sonra Supabase tərəfində Storage icazələrini (RLS) yoxlamağı unutma; həmçinin **Storage → Buckets** bölməsində bucket adın `docs` deyilsə, yalnız `BUCKET_NAME` sətrini dəyiş[cite: 10].
+
+Yükləmədən sonra qırmızı xəta çıxsa (məsələn, bucket və ya policy ilə bağlı), yazısını bura at.
