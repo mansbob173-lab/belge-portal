@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Belge Kontrol Sistemi - Sənəd Yükləmə</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: #eef2f6;
+      margin: 0;
+      padding: 32px 16px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+    .card {
+      width: 100%;
+      max-width: 560px;
+      background: #fff;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
+    }
+    .header {
+      background: #0f172a;
+      color: #fff;
+      padding: 18px 24px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .header p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    .body {
+      padding: 24px;
+    }
+    .field {
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e293b;
+      margin-bottom: 6px;
+    }
+    input[type="text"],
+    input[type="file"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      box-sizing: border-box;
+      background: #f8fafc;
+    }
+    .hint {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 5px;
+    }
+    button {
+      width: 100%;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button:hover:not(:disabled) {
+      background: #1d4ed8;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .status {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      display: none;
+      word-break: break-all;
+    }
+    .status.ok {
+      display: block;
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      color: #1e3a8a;
+    }
+    .status.err {
+      display: block;
+      background: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #991b1b;
+    }
+    .link-box {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .link-box input {
+      background: #fff;
+      font-size: 13px;
+    }
+    .copy-btn {
+      width: auto;
+      padding: 10px 14px;
+      font-size: 13px;
+      background: #0f172a;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <h1>Rəsmi Sənəd Yükləmə Paneli</h1>
+      <p>Domen: belgekontrolsistemi.com.tr</p>
+    </div>
+
+    <div class="body">
+      <div class="field">
+        <label for="docId">Sənəd ID (ən azı 10 simvol)</label>
+        <input type="text" id="docId" placeholder="Məs: belge2026122901">
+        <div class="hint">Boş buraxsanız, avtomatik unikal ID yaradılacaq.</div>
+      </div>
+
+      <div class="field">
+        <label for="pngFile">Önizləmə şəkli (PNG / JPG)</label>
+        <input type="file" id="pngFile" accept="image/png,image/jpeg">
+        <div class="hint"><code>index.html</code> bu şəkli <code>{id}.png</code> kimi oxuyur.</div>
+      </div>
+
+      <div class="field">
+        <label for="pdfFile">Orijinal sənəd (PDF)</label>
+        <input type="file" id="pdfFile" accept="application/pdf">
+        <div class="hint">Yükləmə düyməsi bu faylı <code>{id}.pdf</code> kimi saxlayır.</div>
+      </div>
+
+      <button id="uploadBtn" type="button">Yüklə və Link Yarat</button>
+
+      <div id="statusBox" class="status"></div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'BURAYA_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'BURAYA_SUPABASE_ANON_KEY';
+    const SITE_DOMAIN = 'https://belgekontrolsistemi.com.tr';
+    const BUCKET_NAME = 'docs';
+
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const docIdInput = document.getElementById('docId');
+    const pngInput = document.getElementById('pngFile');
+    const pdfInput = document.getElementById('pdfFile');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const statusBox = document.getElementById('statusBox');
+
+    function generateDocId() {
+      const rand = Math.random().toString(36).substring(2, 10);
+      return `belge${Date.now()}${rand}`;
+    }
+
+    function showStatus(type, html) {
+      statusBox.className = `status ${type}`;
+      statusBox.innerHTML = html;
+    }
+
+    uploadBtn.addEventListener('click', async () => {
+      const rawId = docIdInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+      const docId = rawId.length >= 10 ? rawId : generateDocId();
+      const pngFile = pngInput.files[0];
+      const pdfFile = pdfInput.files[0];
+
+      if (!SUPABASE_URL.startsWith('http') || SUPABASE_ANON_KEY === 'BURAYA_SUPABASE_ANON_KEY') {
+        showStatus('err', 'Əvvəlcə kodda SUPABASE_URL və SUPABASE_ANON_KEY dəyərlərini yeniləyin.');
+        return;
+      }
+
+      if (!pngFile || !pdfFile) {
+        showStatus('err', 'Həm önizləmə şəkli (PNG/JPG), həm də PDF faylı seçilməlidir.');
+        return;
+      }
+
+      uploadBtn.disabled = true;
+      showStatus('ok', 'Fayllar Supabase Storage-ə yüklənir...');
+
+      try {
+        const pngUpload = await supabaseClient.storage
+          .from(BUCKET_NAME)
+          .upload(`${docId}.png`, pngFile, {
+            contentType: pngFile.type || 'image/png',
+            upsert: true
+          });
+
+        if (pngUpload.error) throw new Error(`PNG xətası: ${pngUpload.error.message}`);
+
+        const pdfUpload = await supabaseClient.storage
+          .from(BUCKET_NAME)
+          .upload(`${docId}.pdf`, pdfFile, {
+            contentType: 'application/pdf',
+            upsert: true
+          });
+
+        if (pdfUpload.error) throw new Error(`PDF xətası: ${pdfUpload.error.message}`);
+
+        const shareUrl = `${SITE_DOMAIN}/?id=${encodeURIComponent(docId)}`;
+        showStatus('ok', `
+          <strong>Hazırdır!</strong> Sənəd yükləndi.
+          <div class="link-box">
+            <input type="text" id="shareUrlInput" value="${shareUrl}" readonly>
+            <button type="button" class="copy-btn" onclick="copyShareUrl()">Kopyala</button>
+          </div>
+        `);
+      } catch (err) {
+        showStatus('err', err.message || 'Yükləmə zamanı xəta baş verdi.');
+      } finally {
+        uploadBtn.disabled = false;
+      }
+    });
+
+    function copyShareUrl() {
+      const input = document.getElementById('shareUrlInput');
+      if (!input) return;
+      input.select();
+      navigator.clipboard?.writeText(input.value);
+    }
+  </script>
+</body>
+</html>
