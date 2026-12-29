@@ -1,1 +1,133 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Belge Kontrol Sistemi - Rəsmi Sənəd</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: #eef2f6;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .header {
+      width: 100%;
+      max-width: 800px;
+      background: #0f172a;
+      color: #fff;
+      padding: 16px 24px;
+      border-radius: 10px 10px 0 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-sizing: border-box;
+    }
+    .header span {
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: 0.3px;
+    }
+    .download-btn {
+      background: #2563eb;
+      color: #fff;
+      text-decoration: none;
+      padding: 10px 18px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      transition: 0.2s;
+    }
+    .download-btn:hover {
+      background: #1d4ed8;
+    }
+    .viewer {
+      width: 100%;
+      max-width: 800px;
+      background: #fff;
+      padding: 24px;
+      border-radius: 0 0 10px 10px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+      text-align: center;
+      box-sizing: border-box;
+    }
+    .doc-image {
+      max-width: 100%;
+      height: auto;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+      border-radius: 4px;
+    }
+    .error-box {
+      background: #fff;
+      padding: 40px;
+      border-radius: 10px;
+      text-align: center;
+      max-width: 400px;
+      margin-top: 80px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+    }
+    .error-box h3 {
+      color: #dc2626;
+      margin-top: 0;
+    }
+  </style>
+</head>
+<body>
 
+  <div id="app" style="width: 100%; display: flex; flex-direction: column; align-items: center;"></div>
+
+  <script>
+    const SUPABASE_URL = 'BURAYA_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'BURAYA_SUPABASE_ANON_KEY';
+
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const params = new URLSearchParams(window.location.search);
+    const docId = params.get('id');
+    const app = document.getElementById('app');
+
+    function showError(msg) {
+      app.innerHTML = `
+        <div class="error-box">
+          <h3>Sənəd Tapılmadı</h3>
+          <p style="color:#64748b; font-size:14px;">${msg}</p>
+        </div>
+      `;
+    }
+
+    async function loadDocument() {
+      if (!docId || docId.length < 10) {
+        showError('Keçid linki yanlışdır və ya tam deyil.');
+        return;
+      }
+
+      const { data: imgData } = supabaseClient.storage.from('docs').getPublicUrl(`${docId}.png`);
+      const { data: pdfData } = supabaseClient.storage.from('docs').getPublicUrl(`${docId}.pdf`);
+
+      const imgCheck = new Image();
+      imgCheck.onload = () => {
+        app.innerHTML = `
+          <div class="header">
+            <span>RƏSMİ SƏNƏD</span>
+            <a href="${pdfData.publicUrl}" download="${docId}.pdf" target="_blank" class="download-btn">PDF kimi yüklə</a>
+          </div>
+          <div class="viewer">
+            <img src="${imgData.publicUrl}" alt="Sənəd görüntüsü" class="doc-image">
+          </div>
+        `;
+      };
+      imgCheck.onerror = () => {
+        showError('Bu linkə uyğun sənəd mövcud deyil.');
+      };
+      imgCheck.src = imgData.publicUrl;
+    }
+
+    loadDocument();
+  </script>
+</body>
+</html>
