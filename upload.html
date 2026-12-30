@@ -206,7 +206,7 @@
       }
 
       uploadBtn.disabled = true;
-      showStatus('ok', 'PDF faylı Supabase Storage-ə yüklənir...');
+      showStatus('ok', 'PDF faylı saxlanılır...');
 
       try {
         const filePath = `${docId}.pdf`;
@@ -221,12 +221,10 @@
           throw new Error(`PDF xətası: ${pdfUpload.error.message}`);
         }
 
-        const { data: publicData } = supabaseClient.storage
-          .from(BUCKET_NAME)
-          .getPublicUrl(filePath);
-
-        const directDownloadUrl = `${publicData.publicUrl}?download=${encodeURIComponent(filePath)}`;
-        const shareUrl = `${SITE_DOMAIN}/?id=${encodeURIComponent(docId)}`;
+        const encodedId = encodeURIComponent(docId);
+        const shareUrl = `${SITE_DOMAIN}/?id=${encodedId}`;
+        const directViewUrl = `${SITE_DOMAIN}/pdf/${encodedId}.pdf`;
+        const directDownloadUrl = `${SITE_DOMAIN}/pdf?id=${encodedId}&download=1`;
 
         showStatus('ok', `
           <strong>Hazırdır!</strong> PDF yükləndi.
@@ -235,7 +233,7 @@
             <button type="button" class="copy-btn" onclick="copyShareUrl()">Kopyala</button>
           </div>
           <div class="actions-row">
-            <a href="${publicData.publicUrl}" target="_blank" rel="noopener">Birbaşa PDF-ə bax</a>
+            <a href="${directViewUrl}" target="_blank" rel="noopener">Birbaşa PDF-ə bax</a>
             <a href="${directDownloadUrl}" download="${filePath}">PDF-i endir</a>
           </div>
         `);
