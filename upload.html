@@ -8,67 +8,67 @@
   <style>
     body {
       font-family: 'Segoe UI', Tahoma, sans-serif;
-      background: #eef2f6;
+      background: #0f172a;
+      color: #f8fafc;
       margin: 0;
       padding: 32px 16px;
       display: flex;
       justify-content: center;
-      align-items: flex-start;
       min-height: 100vh;
       box-sizing: border-box;
     }
     .card {
       width: 100%;
       max-width: 560px;
-      background: #fff;
+      background: #111827;
       border-radius: 12px;
       overflow: hidden;
-      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
+      border: 1px solid #1f2937;
     }
     .header {
-      background: #0f172a;
-      color: #fff;
+      background: #090d16;
       padding: 18px 24px;
     }
-    .header h1 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 600;
-    }
-    .header p {
-      margin: 4px 0 0;
-      font-size: 13px;
-      color: #cbd5e1;
-    }
-    .body {
-      padding: 24px;
-    }
-    .field {
-      margin-bottom: 16px;
-    }
-    label {
-      display: block;
-      font-size: 13px;
-      font-weight: 600;
-      color: #1e293b;
-      margin-bottom: 6px;
-    }
-    input[type="text"],
-    input[type="file"] {
+    .header h1 { margin: 0; font-size: 18px; }
+    .header p { margin: 4px 0 0; font-size: 13px; color: #94a3b8; }
+    .body { padding: 24px; }
+    .field { margin-bottom: 16px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #e2e8f0; }
+    input[type="text"] {
       width: 100%;
       padding: 10px 12px;
-      border: 1px solid #cbd5e1;
+      border: 1px solid #334155;
       border-radius: 8px;
       font-size: 14px;
       box-sizing: border-box;
-      background: #f8fafc;
+      background: #1e293b;
+      color: #fff;
     }
-    .hint {
-      font-size: 12px;
-      color: #64748b;
-      margin-top: 5px;
+    .drop-zone {
+      position: relative;
+      border: 1px dashed #475569;
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #1e293b;
     }
-    button {
+    .pick-btn {
+      margin: 0;
+      background: #334155;
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .file-name { font-size: 13px; color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hidden-file-input { position: absolute; left: -9999px; opacity: 0; }
+    .hint { font-size: 12px; color: #94a3b8; margin-top: 5px; }
+    button.main-btn {
       width: 100%;
       background: #2563eb;
       color: #fff;
@@ -78,66 +78,28 @@
       font-size: 15px;
       font-weight: 600;
       cursor: pointer;
-      transition: 0.2s;
     }
-    button:hover:not(:disabled) {
-      background: #1d4ed8;
-    }
-    button:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
+    button.main-btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .status {
       margin-top: 16px;
       padding: 12px 14px;
       border-radius: 8px;
       font-size: 14px;
       display: none;
-      word-break: break-all;
     }
-    .status.ok {
-      display: block;
-      background: #eff6ff;
-      border: 1px solid #93c5fd;
-      color: #1e3a8a;
-    }
-    .status.err {
-      display: block;
-      background: #fef2f2;
-      border: 1px solid #fca5a5;
-      color: #991b1b;
-    }
-    .link-box {
-      margin-top: 10px;
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-    .link-box input {
-      background: #fff;
-      font-size: 13px;
-    }
+    .status.ok { display: block; background: #172554; border: 1px solid #3b82f6; color: #dbeafe; }
+    .status.err { display: block; background: #450a0a; border: 1px solid #ef4444; color: #fecaca; }
+    .link-box { margin-top: 10px; display: flex; gap: 8px; align-items: center; }
     .copy-btn {
-      width: auto;
       padding: 10px 14px;
       font-size: 13px;
-      background: #0f172a;
+      background: #090d16;
+      color: #fff;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      cursor: pointer;
       white-space: nowrap;
-    }
-    .actions-row {
-      margin-top: 10px;
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      font-size: 13px;
-    }
-    .actions-row a {
-      color: #1d4ed8;
       font-weight: 600;
-      text-decoration: none;
-    }
-    .actions-row a:hover {
-      text-decoration: underline;
     }
   </style>
 </head>
@@ -157,12 +119,15 @@
 
       <div class="field">
         <label for="pdfFile">Orijinal sənəd (PDF)</label>
-        <input type="file" id="pdfFile" accept="application/pdf">
+        <div id="dropZone" class="drop-zone">
+          <label for="pdfFile" class="pick-btn">Fayl Seç</label>
+          <span id="fileNameText" class="file-name">No file chosen</span>
+          <input type="file" id="pdfFile" class="hidden-file-input" accept="application/pdf,.pdf">
+        </div>
         <div class="hint">Yükləmə düyməsi bu faylı <code>{id}.pdf</code> kimi saxlayır.</div>
       </div>
 
-      <button id="uploadBtn" type="button">Yüklə və Link Yarat</button>
-
+      <button id="uploadBtn" class="main-btn" type="button">Yüklə və Link Yarat</button>
       <div id="statusBox" class="status"></div>
     </div>
   </div>
@@ -179,6 +144,27 @@
     const pdfInput = document.getElementById('pdfFile');
     const uploadBtn = document.getElementById('uploadBtn');
     const statusBox = document.getElementById('statusBox');
+    const dropZone = document.getElementById('dropZone');
+    const fileNameText = document.getElementById('fileNameText');
+
+    pdfInput.addEventListener('change', () => {
+      fileNameText.textContent = pdfInput.files[0]?.name || 'No file chosen';
+    });
+
+    ['dragenter', 'dragover'].forEach(ev => {
+      dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.style.borderColor = '#3b82f6'; });
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+      dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.style.borderColor = '#475569'; });
+    });
+    dropZone.addEventListener('drop', e => {
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      pdfInput.files = dt.files;
+      fileNameText.textContent = file.name;
+    });
 
     function generateDocId() {
       const rand = Math.random().toString(36).substring(2, 10);
@@ -200,45 +186,27 @@
         return;
       }
 
-      if (pdfFile.type !== 'application/pdf' && !pdfFile.name.toLowerCase().endsWith('.pdf')) {
-        showStatus('err', 'Yalnız PDF formatında fayl yükləmək olar.');
-        return;
-      }
-
       uploadBtn.disabled = true;
       showStatus('ok', 'PDF faylı saxlanılır...');
 
       try {
         const filePath = `${docId}.pdf`;
-        const pdfUpload = await supabaseClient.storage
+        const up = await supabaseClient.storage
           .from(BUCKET_NAME)
-          .upload(filePath, pdfFile, {
-            contentType: 'application/pdf',
-            upsert: true
-          });
+          .upload(filePath, pdfFile, { contentType: 'application/pdf', upsert: true });
 
-        if (pdfUpload.error) {
-          throw new Error(`PDF xətası: ${pdfUpload.error.message}`);
-        }
+        if (up.error) throw new Error(up.error.message);
 
-        const encodedId = encodeURIComponent(docId);
-        const shareUrl = `${SITE_DOMAIN}/?id=${encodedId}`;
-        const directViewUrl = `${SITE_DOMAIN}/pdf/${encodedId}.pdf`;
-        const directDownloadUrl = `${SITE_DOMAIN}/pdf?id=${encodedId}&download=1`;
-
+        const shareUrl = `${SITE_DOMAIN}/?id=${encodeURIComponent(docId)}`;
         showStatus('ok', `
-          <strong>Hazırdır!</strong> PDF yükləndi.
+          <strong>Hazırdır!</strong>
           <div class="link-box">
             <input type="text" id="shareUrlInput" value="${shareUrl}" readonly>
             <button type="button" class="copy-btn" onclick="copyShareUrl()">Kopyala</button>
           </div>
-          <div class="actions-row">
-            <a href="${directViewUrl}" target="_blank" rel="noopener">Birbaşa PDF-ə bax</a>
-            <a href="${directDownloadUrl}" download="${filePath}">PDF-i endir</a>
-          </div>
         `);
       } catch (err) {
-        showStatus('err', err.message || 'Yükləmə zamanı xəta baş verdi.');
+        showStatus('err', err.message || 'Yükləmə xətası.');
       } finally {
         uploadBtn.disabled = false;
       }
